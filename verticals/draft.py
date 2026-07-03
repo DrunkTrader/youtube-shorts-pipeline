@@ -10,8 +10,15 @@ import json
 from .config import PLATFORM_CONFIGS
 from .llm import call_llm
 from .log import log
-from .niche import load_niche, get_script_context, get_visual_context, get_visual_prompt_suffix
+from .niche import (
+    get_script_context,
+    get_visual_context,
+    get_visual_prompt_suffix,
+    load_niche,
+)
 from .research import research_topic
+
+MAX_BROLL = 5
 
 
 def _call_claude(prompt: str) -> str:
@@ -83,7 +90,24 @@ def generate_draft(
 
     channel_note = f"\nChannel context: {channel_context}" if channel_context else ""
 
-    prompt = f"""You are writing a {platform_label} script ({max_words} words max, ~60-90 seconds spoken).{channel_note}
+    prompt = f"""You are writing a {platform_label} script.
+
+    Requirements:
+
+    - Write between {int(max_words * 0.75)} and {max_words} words
+    - Never write fewer than {int(max_words * 0.70)} words
+    - Aim for approximately 45–60 seconds spoken duration
+    - Start with a strong hook
+    - Maintain high retention pacing
+    - Use short punchy sentences
+    - Include explanation, evidence and examples
+    - Develop the idea fully before ending
+    - Do not greet the audience
+    - Do not say "welcome back"
+    - Do not summarize in one sentence
+    - Generate exactly {MAX_BROLL} distinct b-roll prompts
+
+{channel_note}
 
 {script_context}
 
@@ -106,8 +130,8 @@ RULES:
 
 Output JSON exactly:
 {{
-  "script": "...",
-  "broll_prompts": ["prompt for frame 1", "prompt for frame 2", "prompt for frame 3"],
+  "script": "A complete narration between 110 and 150 words",
+  "broll_prompts": ["prompt for frame 1", "prompt for frame 2", "prompt for frame 3", "prompt for frame 4", "prompt for frame 5"],
   "youtube_title": "...",
   "youtube_description": "...",
   "youtube_tags": "tag1,tag2,tag3",
@@ -136,27 +160,37 @@ Output JSON exactly:
 
     draft = json.loads(raw)
 
+    wc = len(draft.get("script", "").split())
+
+    if wc < 120:
+        print(f"Warning: script too short ({wc} words)")
+
     # Validate and sanitize LLM output fields
     expected_str_fields = [
-        "script", "youtube_title", "youtube_description",
-        "youtube_tags", "instagram_caption", "tiktok_caption",
+        "script",
+        "youtube_title",
+        "youtube_description",
+        "youtube_tags",
+        "instagram_caption",
+        "tiktok_caption",
         "thumbnail_prompt",
     ]
     for field in expected_str_fields:
         if field in draft and not isinstance(draft[field], str):
             draft[field] = str(draft[field])
+
     if "broll_prompts" in draft:
         if not isinstance(draft["broll_prompts"], list):
-            draft["broll_prompts"] = ["Cinematic landscape"] * 3
+            draft["broll_prompts"] = ["Cinematic landscape"] * MAX_BROLL
         else:
-            draft["broll_prompts"] = [str(p) for p in draft["broll_prompts"][:3]]
+            draft["broll_prompts"] = [
+                str(p) for p in draft["broll_prompts"][:MAX_BROLL]
+            ]
 
     # Append visual prompt suffix to b-roll prompts
     suffix = get_visual_prompt_suffix(profile)
     if suffix and "broll_prompts" in draft:
-        draft["broll_prompts"] = [
-            f"{p}. {suffix}" for p in draft["broll_prompts"]
-        ]
+        draft["broll_prompts"] = [f"{p}. {suffix}" for p in draft["broll_prompts"]]
 
     draft["news"] = news
     draft["research"] = research

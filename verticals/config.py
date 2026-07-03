@@ -29,11 +29,50 @@ VOICE_ID_EN = os.environ.get("VOICE_ID_EN", "JBFqnCBsd6RMkjVDRZzb")  # George
 VOICE_ID_HI = os.environ.get("VOICE_ID_HI", "JBFqnCBsd6RMkjVDRZzb")
 
 STOPWORDS = {
-    "a", "an", "the", "and", "or", "but", "in", "on", "at", "to", "for", "of",
-    "with", "from", "by", "is", "are", "was", "were", "be", "been", "has", "have",
-    "had", "will", "would", "could", "should", "may", "might", "that", "this",
-    "these", "those", "it", "its", "new", "ahead", "as", "into", "up", "out",
-    "over", "after",
+    "a",
+    "an",
+    "the",
+    "and",
+    "or",
+    "but",
+    "in",
+    "on",
+    "at",
+    "to",
+    "for",
+    "of",
+    "with",
+    "from",
+    "by",
+    "is",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "has",
+    "have",
+    "had",
+    "will",
+    "would",
+    "could",
+    "should",
+    "may",
+    "might",
+    "that",
+    "this",
+    "these",
+    "those",
+    "it",
+    "its",
+    "new",
+    "ahead",
+    "as",
+    "into",
+    "up",
+    "out",
+    "over",
+    "after",
 }
 
 
@@ -97,13 +136,13 @@ def get_newsapi_key() -> str:
 # Niche → default topic source configuration
 # ─────────────────────────────────────────────────────
 NICHE_TO_SUBREDDITS: dict[str, list[str]] = {
-    "gaming":  ["gaming", "pcgaming"],
+    "gaming": ["gaming", "pcgaming"],
     "finance": ["personalfinance", "investing"],
     "fitness": ["fitness", "bodyweightfitness"],
-    "tech":    ["technology", "artificial"],
-    "beauty":  ["beauty", "SkincareAddiction"],
-    "food":    ["food", "recipes"],
-    "travel":  ["travel", "solotravel"],
+    "tech": ["technology", "artificial"],
+    "beauty": ["beauty", "SkincareAddiction"],
+    "food": ["food", "recipes"],
+    "travel": ["travel", "solotravel"],
     "general": ["worldnews", "todayilearned"],
 }
 
@@ -112,9 +151,24 @@ NICHE_TO_SUBREDDITS: dict[str, list[str]] = {
 # All platforms share 9:16 portrait for now; expand here in future.
 # ─────────────────────────────────────────────────────
 PLATFORM_CONFIGS: dict[str, dict] = {
-    "shorts": {"width": 1080, "height": 1920, "max_script_words": 180, "label": "YouTube Shorts"},
-    "reels":  {"width": 1080, "height": 1920, "max_script_words": 150, "label": "Instagram Reels"},
-    "tiktok": {"width": 1080, "height": 1920, "max_script_words": 150, "label": "TikTok"},
+    "shorts": {
+        "width": 1080,
+        "height": 1920,
+        "max_script_words": 220,
+        "label": "YouTube Shorts",
+    },
+    "reels": {
+        "width": 1080,
+        "height": 1920,
+        "max_script_words": 150,
+        "label": "Instagram Reels",
+    },
+    "tiktok": {
+        "width": 1080,
+        "height": 1920,
+        "max_script_words": 150,
+        "label": "TikTok",
+    },
 }
 
 
@@ -127,6 +181,7 @@ CLAUDE_CREDENTIALS = Path.home() / ".claude" / ".credentials.json"
 def has_claude_cli() -> bool:
     """Check if the `claude` CLI is available (Claude Code / Claude Max)."""
     import shutil
+
     return shutil.which("claude") is not None
 
 
@@ -149,16 +204,21 @@ def _has_claude_max_credentials() -> bool:
         return False
 
 
-def call_claude_cli(prompt: str, model: str = "claude-sonnet-4-6", max_tokens: int = 1500) -> str:
+def call_claude_cli(
+    prompt: str, model: str = "claude-sonnet-4-6", max_tokens: int = 1500
+) -> str:
     """Call Claude via the `claude` CLI (uses Claude Max subscription).
 
     Uses `claude -p <prompt> --model <model>` for non-interactive mode.
     No API key needed — uses Claude Max auth.
     """
     import shutil
+
     claude_path = shutil.which("claude")
     if not claude_path:
-        raise RuntimeError("claude CLI not found. Install Claude Code or set ANTHROPIC_API_KEY.")
+        raise RuntimeError(
+            "claude CLI not found. Install Claude Code or set ANTHROPIC_API_KEY."
+        )
 
     # Strip CLAUDECODE env var to allow running from within a Claude Code session
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
@@ -275,8 +335,12 @@ def run_setup():
     if key:
         config["ANTHROPIC_API_KEY"] = key
 
-    print("\n2. ElevenLabs API key (optional — premium narration; falls back to Edge TTS / say)")
-    print("   Pro account required for server use. https://elevenlabs.io/settings/api-keys")
+    print(
+        "\n2. ElevenLabs API key (optional — premium narration; falls back to Edge TTS / say)"
+    )
+    print(
+        "   Pro account required for server use. https://elevenlabs.io/settings/api-keys"
+    )
     key = input("   ELEVENLABS_API_KEY (press Enter to skip): ").strip()
     if key:
         config["ELEVENLABS_API_KEY"] = key
@@ -301,14 +365,20 @@ def run_setup():
     print("   See references/setup.md for step-by-step instructions.")
     run_oauth = input("\n   Run YouTube OAuth now? (y/N): ").strip().lower()
     if run_oauth == "y":
-        oauth_script = Path(__file__).resolve().parent.parent / "scripts" / "setup_youtube_oauth.py"
+        oauth_script = (
+            Path(__file__).resolve().parent.parent
+            / "scripts"
+            / "setup_youtube_oauth.py"
+        )
         if oauth_script.exists():
             subprocess.run([sys.executable, str(oauth_script)])
         else:
             print(f"   OAuth script not found at {oauth_script}")
             print("   Run it manually: python3 scripts/setup_youtube_oauth.py")
     else:
-        print("   Skipping — run 'python3 scripts/setup_youtube_oauth.py' before uploading.")
+        print(
+            "   Skipping — run 'python3 scripts/setup_youtube_oauth.py' before uploading."
+        )
 
     print("\n  Setup complete! Re-run your pipeline command to continue.\n")
     sys.exit(0)
